@@ -24,6 +24,7 @@ log = logging.getLogger("custom_revolver")
 
 # Markers that indicate a low-quality or broken training sample
 DATASET_CORRUPTION_MARKERS: Tuple[str, ...] = (
+    "all ai chambers are currently busy",
     "as an ai language model",
     "i'm sorry, but i cannot",
     "i cannot fulfill",
