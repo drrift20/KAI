@@ -24,6 +24,7 @@ from config import (
     AI_PERSONALITY_PROMPT,
     CODING_TOPICS,
     DATA_DIR,
+    EMOTION_PSYCHOLOGY_TOPICS,
     GENERAL_TOPICS,
     TRAIN_DATASET_PATH,
     load_env_file,
@@ -84,6 +85,13 @@ async def brainstorm_prompts(
             f"Generate {batch_size} diverse, realistic, practical user coding questions or "
             f"debugging tasks about: '{topic}'. "
             "Mix difficulty levels (beginner, intermediate, advanced). "
+            "Return ONLY a JSON array of strings, no markdown fences, no extra text."
+        )
+    elif category == "psychology":
+        instruction = (
+            f"Generate {batch_size} realistic, emotionally relatable user messages about: '{topic}'. "
+            "Write them like real humans talking to a trusted AI friend (e.g., feeling burnt out, overthinking, "
+            "struggling with motivation, or curious about human psychology). "
             "Return ONLY a JSON array of strings, no markdown fences, no extra text."
         )
     else:
@@ -169,17 +177,24 @@ async def run_pipeline(args: argparse.Namespace) -> None:
         log.info("Existing samples in %s: %d", TRAIN_DATASET_PATH.name, len(seen_prompts))
 
         target_total = args.count
-        coding_target = int(target_total * args.coding_ratio)
-        general_target = target_total - coding_target
+        if args.psychology_only:
+            coding_target = 0
+            general_target = 0
+            psych_target = target_total
+        else:
+            coding_target = int(target_total * args.coding_ratio)
+            psych_target = int(target_total * args.psychology_ratio)
+            general_target = max(0, target_total - coding_target - psych_target)
 
         # Step 1: Collect diverse prompts
         prompt_pool: List[Tuple[str, str]] = []
         batch_size = 5
 
         log.info(
-            "Brainstorming ~%d coding prompts and ~%d general/history prompts...",
+            "Brainstorming ~%d coding, ~%d general/history, ~%d psychology prompts...",
             coding_target,
             general_target,
+            psych_target,
         )
 
         while len([p for p in prompt_pool if p[1] == "coding"]) < coding_target:
@@ -194,6 +209,15 @@ async def run_pipeline(args: argparse.Namespace) -> None:
         while len([p for p in prompt_pool if p[1] == "general"]) < general_target:
             topic = random.choice(GENERAL_TOPICS)
             batch = await brainstorm_prompts(rev, topic, "general", batch_size=batch_size)
+            for p, cat in batch:
+                if p not in seen_prompts:
+                    seen_prompts.add(p)
+                    prompt_pool.append((p, cat))
+            await rev.ensure_healthy_chambers()
+
+        while len([p for p in prompt_pool if p[1] == "psychology"]) < psych_target:
+            topic = random.choice(EMOTION_PSYCHOLOGY_TOPICS)
+            batch = await brainstorm_prompts(rev, topic, "psychology", batch_size=batch_size)
             for p, cat in batch:
                 if p not in seen_prompts:
                     seen_prompts.add(p)
@@ -237,7 +261,9 @@ async def run_pipeline(args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate synthetic dataset using Custom Revolver")
     parser.add_argument("--count", type=int, default=100, help="Number of new samples to generate")
-    parser.add_argument("--coding-ratio", type=float, default=0.75, help="Fraction of coding samples (0.0-1.0)")
+    parser.add_argument("--coding-ratio", type=float, default=0.60, help="Fraction of coding samples (0.0-1.0)")
+    parser.add_argument("--psychology-ratio", type=float, default=0.20, help="Fraction of emotion/psychology samples")
+    parser.add_argument("--psychology-only", action="store_true", help="Generate only emotion & human psychology samples")
     parser.add_argument("--concurrency", type=int, default=4, help="Max concurrent requests")
     parser.add_argument("--test-chambers", action="store_true", help="Test API keys & chambers and exit")
     args = parser.parse_args()

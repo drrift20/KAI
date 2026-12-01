@@ -82,6 +82,14 @@ GENERAL_TOPICS = [
     "Clear logical reasoning, critical thinking, and explaining complex ideas simply",
 ]
 
+EMOTION_PSYCHOLOGY_TOPICS = [
+    "Understanding human emotions: loneliness, burnout, self-doubt, and feeling stuck in life",
+    "Human psychology: why we procrastinate, overthink at night, or fear failure—and gentle ways to break the cycle",
+    "Emotional intelligence & empathy: making someone feel truly heard, understood, and engaged in deep conversation",
+    "Motivation, mindset shifts, and building confidence after setbacks or heartbreak",
+    "Deep, thought-provoking conversations about human connection, purpose, and curiosity",
+]
+
 
 def load_env_file(env_path: Path | None = None) -> None:
     """Load key=value pairs from .env into os.environ if not already set."""
